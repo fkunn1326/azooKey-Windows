@@ -3,6 +3,7 @@ use hyper_util::rt::TokioIo;
 use shared::proto::{
     azookey_service_client::AzookeyServiceClient, window_service_client::WindowServiceClient,
 };
+use std::os::windows::io::AsRawHandle as _;
 use std::{
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -120,7 +121,10 @@ impl IPCService {
                 |_| async {
                     let client = loop {
                         match ClientOptions::new().open(shared::pipe_path("azookey_server")) {
-                            Ok(client) => break client,
+                            Ok(client) => {
+                                shared::verify_pipe_server(client.as_raw_handle())?;
+                                break client;
+                            }
                             Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY.0 as i32) => (),
                             Err(e) => return Err(e),
                         }
@@ -138,7 +142,10 @@ impl IPCService {
                 |_| async {
                     let client = loop {
                         match ClientOptions::new().open(shared::pipe_path("azookey_ui")) {
-                            Ok(client) => break client,
+                            Ok(client) => {
+                                shared::verify_pipe_server(client.as_raw_handle())?;
+                                break client;
+                            }
                             Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY.0 as i32) => (),
                             Err(e) => return Err(e),
                         }

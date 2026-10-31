@@ -10,7 +10,11 @@ pub async fn update_server_config() -> anyhow::Result<()> {
         .connect_with_connector(tower::service_fn(|_| async {
             tokio::net::windows::named_pipe::ClientOptions::new()
                 .open(shared::pipe_path("azookey_server"))
-                .map(hyper_util::rt::TokioIo::new)
+                .and_then(|client| {
+                    use std::os::windows::io::AsRawHandle as _;
+                    shared::verify_pipe_server(client.as_raw_handle())?;
+                    Ok(hyper_util::rt::TokioIo::new(client))
+                })
         }))
         .await?;
     shared::proto::azookey_service_client::AzookeyServiceClient::new(channel)

@@ -1,6 +1,7 @@
 use anyhow::Result;
 use hyper_util::rt::TokioIo;
 use shared::proto::azookey_service_client::AzookeyServiceClient;
+use std::os::windows::io::AsRawHandle as _;
 use std::{path::Path, sync::Arc, time::Duration};
 use tokio::{net::windows::named_pipe::ClientOptions, time};
 use tonic::transport::Endpoint;
@@ -181,7 +182,10 @@ impl IPCService {
                 .connect_with_connector(service_fn(|_| async {
                     let client = loop {
                         match ClientOptions::new().open(shared::pipe_path("azookey_server")) {
-                            Ok(client) => break client,
+                            Ok(client) => {
+                                shared::verify_pipe_server(client.as_raw_handle())?;
+                                break client;
+                            }
                             Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY.0 as i32) => (),
                             Err(e) => return Err(e),
                         }

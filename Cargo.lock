@@ -3742,8 +3742,10 @@ dependencies = [
  "protoc-bin-vendored",
  "serde",
  "serde_json",
+ "tokio",
  "tonic",
  "tonic-build",
+ "windows",
 ]
 
 [[package]]

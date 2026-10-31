@@ -24,9 +24,36 @@ const SETTINGS_FILENAME: &str = "settings.json";
 const CONFIG_RECHECK: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Independent verification processes use a separate instance without touching the installed IME.
+/// Every Windows session runs its own engine, so the session ID keeps users apart.
 pub fn pipe_path(name: &str) -> String {
     let instance = std::env::var("AZOOKEY_INSTANCE").unwrap_or_default();
-    format!(r"\\.\pipe\{name}{instance}")
+    format!(r"\\.\pipe\{name}{instance}-{}", current_session_id())
+}
+
+fn current_session_id() -> u32 {
+    use windows::Win32::System::{
+        RemoteDesktop::ProcessIdToSessionId, Threading::GetCurrentProcessId,
+    };
+    // On failure this stays u32::MAX, which names no engine's pipe.
+    let mut session = u32::MAX;
+    let _ = unsafe { ProcessIdToSessionId(GetCurrentProcessId(), &mut session) };
+    session
+}
+
+/// Pipe names are machine-wide, so a user in another session could create ours first.
+/// Refuse to talk to a pipe server that does not run in this session.
+pub fn verify_pipe_server(handle: std::os::windows::io::RawHandle) -> std::io::Result<()> {
+    use windows::Win32::{Foundation::HANDLE, System::Pipes::GetNamedPipeServerSessionId};
+    let mut session = 0;
+    unsafe { GetNamedPipeServerSessionId(HANDLE(handle), &mut session) }
+        .map_err(std::io::Error::other)?;
+    if session != current_session_id() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("Pipe server runs in another session: {session}"),
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -323,6 +350,18 @@ fn parse_config_or_default(config_str: &str) -> AppConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The engine and its clients derive the same per-session pipe and accept each other.
+    #[tokio::test]
+    async fn pipe_server_in_this_session_is_accepted() {
+        use std::os::windows::io::AsRawHandle as _;
+        use tokio::net::windows::named_pipe::{ClientOptions, ServerOptions};
+        let name = pipe_path(&format!("azookey_session_test_{}", std::process::id()));
+        assert!(name.ends_with(&format!("-{}", current_session_id())));
+        let _server = ServerOptions::new().create(&name).unwrap();
+        let client = ClientOptions::new().open(&name).unwrap();
+        verify_pipe_server(client.as_raw_handle()).unwrap();
+    }
 
     #[test]
     fn cached_config_follows_file_changes() {

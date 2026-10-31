@@ -1,4 +1,5 @@
-$appDir = "$env:APPDATA\Azookey"
+# Run from an elevated shell: the installed files live in Program Files.
+$appDir = "$env:ProgramFiles\Azookey"
 
 if (-not (Test-Path $appDir)) {
     Write-Error "Azookey not installed at $appDir — run the installer first"
@@ -60,6 +61,7 @@ Write-Host "Starting TSF (ctfmon.exe)..."
 Start-Process "$env:windir\system32\ctfmon.exe"
 Start-Sleep -Milliseconds 300
 
-Write-Host "Starting Azookey (requires admin for ui.exe)..."
-Start-Process "$appDir\launcher.exe" -Verb RunAs
+Write-Host "Starting Azookey..."
+# Debug ui.exe has no UIAccess manifest; the launcher itself must not run elevated.
+explorer.exe "$appDir\launcher.exe"
 Write-Host "Done! (focus a text field and try typing)"

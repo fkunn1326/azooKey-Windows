@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$installed = Join-Path $env:APPDATA 'Azookey'
+$installed = Join-Path $env:ProgramFiles 'Azookey'
 $root = Join-Path $repo ('target/verification/inference-' + $Label + '-' + $Backend)
 $engine = Join-Path $root 'engine'
 $profile = Join-Path $root 'profile'

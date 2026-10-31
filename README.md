@@ -40,7 +40,7 @@
 
 # 設定
 
-スタートメニューの「Azookey 設定」、入力モード表示の歯車ボタン、またはWindows言語バーの「あ／A」を右クリックして「設定を開く」を選ぶと開けます。実行ファイルは `%APPDATA%\Azookey\azookey_settings.exe` です。
+スタートメニューの「Azookey 設定」、入力モード表示の歯車ボタン、またはWindows言語バーの「あ／A」を右クリックして「設定を開く」を選ぶと開けます。実行ファイルは `C:\Program Files\Azookey\azookey_settings.exe` です。
 
 ## Zenzai
 
@@ -124,7 +124,9 @@ cargo make build --release
 
 `build/release`に実行ファイル、辞書、モデル、Swiftランタイムとハッシュ一覧が格納され、`build/azookey-setup.exe`が生成されます。`pwsh -ExecutionPolicy Bypass -File scripts/verify-safe.ps1`で安全な検証を実行できます。
 
-`launcher.exe`を管理者権限で実行すると、azookeyの変換エンジンが起動します。
+`launcher.exe`を管理者権限なしで実行すると、変換エンジンと候補ウィンドウが起動します。リリース版の`ui.exe`はUIAccessを要求するため、インストーラーでProgram Filesへ配置して署名した後でないと起動しません。インストールせずに動かす場合はデバッグ版（`cargo make build`）を使ってください。デバッグ版の`ui.exe`はUIAccessを要求しないため、管理者として起動したアプリの上には候補を表示できません。
+
+インストーラーは、`ui.exe`へ署名するための証明書をそのPCで作成してローカルコンピューターの「信頼されたルート証明機関」へ登録し、署名後に秘密鍵を削除します。アンインストール時に証明書も削除します。
 
 また、IMEを登録する際は以下のように`regsvr32.exe`を使用して登録する必要があります。
 ```powershell

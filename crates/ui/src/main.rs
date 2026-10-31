@@ -14,7 +14,7 @@ use tao::{
 use tokio::sync::{mpsc, Mutex};
 use tokio::task::JoinHandle;
 use tonic::transport::Server;
-use uiaccess::prepare_uiaccess_token;
+use uiaccess::check_for_ui_access;
 use utils::get_candidate_window_position;
 use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE,
@@ -41,8 +41,12 @@ pub enum UserEvent {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // obtain uiaccess token
-    prepare_uiaccess_token()?;
+    // Without UIAccess the candidate window still works, but stays behind elevated windows.
+    match check_for_ui_access() {
+        Ok(true) => println!("UIAccess is enabled"),
+        Ok(false) => println!("UIAccess is not enabled"),
+        Err(error) => println!("Failed to query UIAccess: {error}"),
+    }
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event()
         .with_any_thread(true)
